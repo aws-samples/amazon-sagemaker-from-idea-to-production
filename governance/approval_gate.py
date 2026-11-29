@@ -397,14 +397,18 @@ def _clean_metadata_value(value, limit):
     return "".join(c if c in _METADATA_ALLOWED else "-" for c in str(value))[:limit]
 
 
-def set_version_metadata(sm_client, model_package_arn, metadata, merge=True):
+def set_version_metadata(sm_client, model_package_arn, metadata, merge=True, **update_kwargs):
     """Write per-version facts into the version's ``CustomerMetadataProperties``.
 
     This is the per-version counterpart of group tags: who registered this version,
     from where, out of which MLflow run. New values are sanitised to the character set
     and lengths the API accepts. With ``merge=True`` (the default) metadata already on
     the version is read and sent back unchanged alongside the new keys, so this never
-    drops entries written earlier (the model card automation reads some of them)."""
+    drops entries written earlier (the model card automation reads some of them).
+
+    Extra ``update_kwargs`` (for example ``ModelApprovalStatus``) are sent in the same
+    ``UpdateModelPackage`` call, which keeps the call count down: the API has a low
+    rate limit, and the MLflow sync calls it on the same package too."""
     properties = {}
     if merge:
         # Sanitise carried-over values too: a version registered before this encoding
@@ -421,7 +425,8 @@ def set_version_metadata(sm_client, model_package_arn, metadata, merge=True):
         if v not in (None, "")
     })
     sm_client.update_model_package(
-        ModelPackageArn=model_package_arn, CustomerMetadataProperties=properties
+        ModelPackageArn=model_package_arn, CustomerMetadataProperties=properties,
+        **update_kwargs,
     )
     return sm_client.describe_model_package(
         ModelPackageName=model_package_arn

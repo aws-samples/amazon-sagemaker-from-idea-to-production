@@ -41,6 +41,7 @@ from time import gmtime, strftime
 
 import boto3
 import mlflow
+from botocore.config import Config
 
 try:
     from pipeline_steps.runtime_utils import log_runtime_info
@@ -192,7 +193,13 @@ def register(
     officer's decision, and the data-scientist guardrail denies it."""
     try:
         suffix = strftime('%d-%H-%M-%S', gmtime())
-        sm_client = boto3.client("sagemaker")
+        # UpdateModelPackage has a low per-account rate limit, and the MLflow sync
+        # calls it on the same package right after registration. Adaptive retries
+        # back off and rate-limit client-side instead of failing after 2 retries.
+        sm_client = boto3.client(
+            "sagemaker",
+            config=Config(retries={"max_attempts": 10, "mode": "adaptive"}),
+        )
         container_image = os.environ.get("CONTAINER_IMAGE", "")
         mlflow_client = mlflow.MlflowClient()
 
@@ -284,16 +291,13 @@ def register(
             f"{name}={value:.6g}" for name, value in sorted(evaluation_metrics.items())
         )
 
+        # Give the MLflow sync a moment to finish its own UpdateModelPackage calls on
+        # the new package before we start ours.
         time.sleep(3)
-        
-        sm_client.update_model_package(
-            ModelPackageArn=sm_model_package_arn,
-            ModelApprovalStatus=model_approval_status,
-        )
-        print(f"## Model Package status set to: {model_approval_status}")
 
-        # Written through set_version_metadata, which sanitises and truncates every
-        # value to what the API accepts.
+        # Approval status and metadata go in ONE UpdateModelPackage call (written
+        # through set_version_metadata, which sanitises and truncates every value to
+        # what the API accepts). Fewer calls means less chance of ThrottlingException.
         set_version_metadata(sm_client, sm_model_package_arn, {
             "TrainingJobName": training_job_name or "local",
             "ContainerImage": container_image or "n/a",
@@ -301,7 +305,8 @@ def register(
             "MlflowModelId": logged_model.model_id,
             "MlflowArtifactLocation": logged_model.artifact_location,
             "EvaluationMetrics": evaluation_metrics_text,
-        })
+        }, ModelApprovalStatus=model_approval_status)
+        print(f"## Model Package status set to: {model_approval_status}")
 
         # Step 7: Lifecycle stage, driven from MLflow by alias. The step stops at
         # staging; promotion to production is the governance officer's call.
