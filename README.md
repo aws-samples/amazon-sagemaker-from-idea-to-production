@@ -47,6 +47,7 @@ The workshop provisioning creates both persona roles; the notebooks look them up
 ├── 0x-*.ipynb             # Workshop notebooks 00–05
 ├── byoc/                  # Custom XGBoost training/serving image and ECR build script
 ├── cfn/                   # Deployment-only SageMaker Project template used by notebook 05
+├── dataset/               # Fallback copy of the bank marketing dataset (see Dataset below)
 ├── deployment-seed-code/  # Editable CodePipeline seed: endpoint IaC, stage configs,
 │                          # build logic, buildspecs, and inference tests
 ├── explainability/        # Additional dependencies for the managed SHAP/fairness job
@@ -85,6 +86,12 @@ Refresh the browser, then select the **Python 3.12** kernel in each notebook.
 2. Open [00-start-here.ipynb](00-start-here.ipynb) and complete the environment setup.
 3. Continue through the notebooks in numeric order.
 
+## Dataset
+
+The workshop uses the [Bank Marketing dataset](https://archive.ics.uci.edu/dataset/222/bank+marketing) from the UCI Machine Learning Repository, by S. Moro, P. Rita and P. Cortez ([Moro et al., 2014](https://doi.org/10.1016/j.dss.2014.03.001)), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+Notebook 00 downloads it from UCI. `dataset/bank+marketing.zip` is an unmodified copy of that download, which the notebook uses only if the download fails.
+
 ## License
 
-See the upstream [amazon-sagemaker-from-idea-to-production](https://github.com/aws-samples/amazon-sagemaker-from-idea-to-production) repository for the MIT-0 license terms.
+See the upstream [amazon-sagemaker-from-idea-to-production](https://github.com/aws-samples/amazon-sagemaker-from-idea-to-production) repository for the MIT-0 license terms. The bank marketing dataset in `dataset/` is licensed separately under CC BY 4.0, as described in [Dataset](#dataset).
