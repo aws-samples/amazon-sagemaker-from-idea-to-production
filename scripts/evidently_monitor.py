@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 
 import boto3
 import mlflow
+import numpy as np
 import pandas as pd
 from evidently import BinaryClassification, Dataset, DataDefinition, Report
 from evidently.presets import ClassificationPreset, DataDriftPreset, DataSummaryPreset
@@ -24,7 +25,7 @@ def parse_args():
     p.add_argument("--lookback-days", type=int, default=7,
                    help="Only consider capture records within the last N days. 0 disables the filter.")
     p.add_argument("--critical-features", default="",
-                   help="Comma-separated features that alert individually if drifted (e.g. 'campaign,age_18-29').")
+                   help="Comma-separated features that alert individually if drifted (e.g. 'emails_last_4w,brand_rx_last_4w').")
     p.add_argument("--min-f1", type=float, default=0.0,
                    help="If >0, alert when ClassificationPreset F1 falls below this value.")
     p.add_argument("--sns-topic-arn", default="")
@@ -69,7 +70,12 @@ def load_capture(capture_dir, feature_names, lookback_days):
     if not rows:
         return None
     df = pd.DataFrame(rows)
-    features = pd.DataFrame(df["input"].str.split(",").tolist(), columns=feature_names).astype(float)
+    # Empty fields are missing values (NaN): XGBoost and Evidently handle them
+    features = (
+        pd.DataFrame(df["input"].str.split(",").tolist(), columns=feature_names)
+        .replace("", np.nan)
+        .astype(float)
+    )
     df["prediction"] = (df["proba"] > 0.5).astype(int)
     return pd.concat([df[["inference_id", "proba", "prediction"]], features], axis=1)
 
