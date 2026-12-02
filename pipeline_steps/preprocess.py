@@ -1,10 +1,10 @@
 import os
+import re
 import pandas as pd
 import numpy as np
 import mlflow
 from mlflow.data.pandas_dataset import PandasDataset
 from time import gmtime, strftime
-from sklearn.preprocessing import MinMaxScaler, LabelEncoder
 try:
     from pipeline_steps.runtime_utils import log_runtime_info
 except ImportError:
@@ -15,51 +15,74 @@ os.environ["MLFLOW_SUPPRESS_PRINTING_URL_TO_STDOUT"] = "true"
 
 
 
-def engineer_features(df_data, target_col="y"):
-    """Turn the raw bank-marketing DataFrame into the model's feature table.
+# One-hot encoded columns use a fixed list of categories, so every dataset
+# (the training weeks, or new weeks sent to the endpoint later) produces exactly
+# the same feature columns in the same order.
+CATEGORICAL_FEATURES = {
+    "specialty": ["Rheumatology", "Dermatology", "Gastroenterology", "Allergy/Immunology",
+                  "Primary Care", "Internal Medicine", "Nurse Practitioner", "Other"],
+    "region": ["Northeast", "Southeast", "Midwest", "Southwest", "West"],
+    "practice_type": ["Academic", "Hospital", "Group practice", "Solo practice"],
+    "segment": ["A", "B", "C", "D"],
+    "formulary_access": ["Preferred", "Covered", "Restricted"],
+}
 
-    Returns the label column (named ``target_col``) followed by the features, in
-    the exact column order the model is trained on. Notebook 06 imports this to
-    recover the feature names for the header-less CSVs the pipeline writes.
-    Note: adds the ``no_previous_contact`` / ``not_working`` indicators to
-    ``df_data`` in place.
+# Split by time, never at random: the model trains on earlier weeks and is
+# tested on later weeks, so it can't "peek" at the future.
+TRAIN_LAST_WEEK = 12        # weeks 1-12 -> train
+VALIDATION_LAST_WEEK = 16   # weeks 13-16 -> validation, weeks 17-20 -> test
+
+
+def engineer_features(df_data, target_col="prescribed_next_4w"):
+    """Turn the raw weekly HCP snapshots into the model's feature table.
+
+    Returns the label column (named ``target_col``) first, then the features in
+    the exact column order the model is trained on, and ``week_index`` last.
+    ``week_index`` is used only for the time-based split, it is not a feature.
+    Missing values stay NaN: XGBoost handles them natively.
+    Notebook 04 imports this to prepare new weeks for the endpoint.
     """
-    # Indicator variable to capture when pdays takes a value of 999
-    df_data["no_previous_contact"] = np.where(df_data["pdays"] == 999, 1, 0)
+    df = df_data.copy()
 
-    # Indicator for individuals not actively employed
-    df_data["not_working"] = np.where(
-        np.isin(df_data["job"], ["student", "retired", "unemployed"]), 1, 0
-    )
+    # Binary label: will the HCP write at least one brand Rx in the next 4 weeks?
+    df[target_col] = (df["brand_rx_next_4w"] > 0).astype(int)
 
-    # remove data not used for the modelling
-    df_model_data = df_data.drop(
-        ["duration", "emp.var.rate", "cons.price.idx", "cons.conf.idx", "euribor3m", "nr.employed"],
-        axis=1,
-    )
+    # New feature: years in practice at the time of the snapshot
+    snapshot_year = pd.to_datetime(df["week_start_date"]).dt.year
+    df["years_in_practice"] = snapshot_year - df["graduation_year"]
 
-    bins = [18, 30, 40, 50, 60, 70, 90]
-    labels = ['18-29', '30-39', '40-49', '50-59', '60-69', '70-plus']
+    # New feature: our brand's share of all prescriptions in the therapy area
+    df["brand_share_last_13w"] = (
+        df["brand_rx_last_13w"] / df["market_rx_last_13w"].replace(0, np.nan)
+    ).round(3)
 
-    df_model_data['age_range'] = pd.cut(df_model_data.age, bins, labels=labels, include_lowest=True)
-    df_model_data = pd.concat([df_model_data, pd.get_dummies(df_model_data['age_range'], prefix='age', dtype=int)], axis=1)
-    df_model_data.drop('age', axis=1, inplace=True)
-    df_model_data.drop('age_range', axis=1, inplace=True)
+    # Remove columns not used for modelling:
+    # - brand_rx_next_4w: the future, not known at scoring time (it would leak the label)
+    # - hcp_id, week_start_date: identifiers, not features
+    # - graduation_year: replaced by years_in_practice
+    df = df.drop(columns=["brand_rx_next_4w", "hcp_id", "week_start_date", "graduation_year"])
 
-    # Scale features
-    scaled_features = ['pdays', 'previous', 'campaign']
-    df_model_data[scaled_features] = MinMaxScaler().fit_transform(df_model_data[scaled_features])
+    # Convert categorical variables to sets of indicator columns
+    for col, categories in CATEGORICAL_FEATURES.items():
+        dummies = pd.get_dummies(pd.Categorical(df[col], categories=categories), dtype=int)
+        # Readable column names, e.g. "Allergy/Immunology" -> "specialty_allergy_immunology"
+        dummies.columns = [f"{col}_" + re.sub(r"[^a-z0-9]+", "_", c.lower()) for c in categories]
+        dummies.index = df.index
+        df = pd.concat([df.drop(columns=col), dummies], axis=1)
 
-    # Convert categorical variables to sets of indicators
-    df_model_data = pd.get_dummies(df_model_data, dtype=int)
+    # Label first, features next, week_index last
+    features = [c for c in df.columns if c not in (target_col, "week_index")]
+    return df[[target_col] + features + ["week_index"]]
 
-    # Replace "y_no" and "y_yes" with a single label column, and bring it to the front:
-    return pd.concat(
-        [
-            df_model_data["y_yes"].rename(target_col),
-            df_model_data.drop(["y_no", "y_yes"], axis=1),
-        ],
-        axis=1,
+
+def split_by_time(df_model_data):
+    """Split into train, validation and test sets by week, then drop week_index."""
+    weeks = df_model_data["week_index"]
+    df = df_model_data.drop(columns="week_index")
+    return (
+        df[weeks <= TRAIN_LAST_WEEK],
+        df[(weeks > TRAIN_LAST_WEEK) & (weeks <= VALIDATION_LAST_WEEK)],
+        df[weeks > VALIDATION_LAST_WEEK],
     )
 
 
@@ -84,33 +107,26 @@ def preprocess(
         log_runtime_info()
 
         # Load data
-        df_data = pd.read_csv(input_data_s3_path, sep=";")
+        df_data = pd.read_csv(input_data_s3_path)
 
         input_dataset = mlflow.data.from_pandas(df_data, source=input_data_s3_path)
         mlflow.log_input(input_dataset, context="raw_input")
         
-        target_col = "y"
+        target_col = "prescribed_next_4w"
         df_model_data = engineer_features(df_data, target_col)
 
-        model_dataset = mlflow.data.from_pandas(df_data)
+        model_dataset = mlflow.data.from_pandas(df_model_data)
         mlflow.log_input(model_dataset, context="model_dataset")
         
-        # Shuffle and split the dataset
-        train_data, validation_data, test_data = np.split(
-            df_model_data.sample(frac=1, random_state=1729),
-            [int(0.7 * len(df_model_data)), int(0.9 * len(df_model_data))],
-        )
+        # Split by time: earlier weeks for training, later weeks for validation and test
+        train_data, validation_data, test_data = split_by_time(df_model_data)
 
-        # Convert np.arrays to DataFrames
-        train_data = pd.DataFrame(train_data, columns=df_model_data.columns)
-        validation_data = pd.DataFrame(validation_data, columns=df_model_data.columns)
-        test_data = pd.DataFrame(test_data, columns=df_model_data.columns)
-    
         print(f"## Data split > train:{train_data.shape} | validation:{validation_data.shape} | test:{test_data.shape}")
     
         mlflow.log_params(
             {
                 "full_dataset": df_model_data.shape,
+                "split": f"by week: train 1-{TRAIN_LAST_WEEK}, validation {TRAIN_LAST_WEEK + 1}-{VALIDATION_LAST_WEEK}, test {VALIDATION_LAST_WEEK + 1}+",
                 "train": train_data.shape,
                 "validate": validation_data.shape,
                 "test": test_data.shape
@@ -131,7 +147,7 @@ def preprocess(
         test_data.drop([target_col], axis=1).to_csv(test_x_data_output_s3_path, index=False, header=False)
         
         # We need the baseline dataset for model monitoring
-        df_model_data.drop([target_col], axis=1).to_csv(baseline_data_output_s3_path, index=False, header=False)
+        df_model_data.drop([target_col, "week_index"], axis=1).to_csv(baseline_data_output_s3_path, index=False, header=False)
            
         print("## Data processing complete. Exiting.")
         
@@ -143,7 +159,7 @@ def preprocess(
             "baseline_data": baseline_data_output_s3_path,
             "pipeline_run_id": pipeline_run.info.run_id if pipeline_run else '',
             # The CSV files have no header, so the feature names travel as data (used by explain)
-            "feature_names": [c for c in df_model_data.columns if c != target_col],
+            "feature_names": [c for c in df_model_data.columns if c not in (target_col, "week_index")],
         }
 
     except Exception as e:

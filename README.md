@@ -162,8 +162,9 @@ If you provisioned the domain with the CloudFormation template, you can delete t
 If you provisioned a new VPC for the domain, go to the [VPC console](https://console.aws.amazon.com/vpc/home?#vpcs) and delete the provisioned VPC.
 
 ## Dataset
-This example uses the [direct marketing dataset](https://archive.ics.uci.edu/ml/datasets/bank+marketing) from UCI's ML Repository:
-> [Moro et al., 2014] S. Moro, P. Cortez and P. Rita. A Data-Driven Approach to Predict the Success of Bank Telemarketing. Decision Support Systems, Elsevier, 62:22-31, June 2014
+This workshop uses a **synthetic** dataset of healthcare practitioners (HCPs), shaped like a typical pharma commercial analytics problem: for each HCP, every week, predict whether the HCP writes at least one prescription for our brand in the next 4 weeks. The dataset contains no real HCPs, brands, patients, or prescriptions.
+
+The script [`datasets/synthetic-hcp/generate_hcp_data.py`](datasets/synthetic-hcp/generate_hcp_data.py) generates the data, and notebook `00-start-here` runs it. The script is released under the same MIT-0 license as this repository and produces the same data on every run. A simulated competitor launch in week 21 provides real drift for the monitoring in step 4. The [dataset README](datasets/synthetic-hcp/README.md) describes all columns and the effects built into the data.
 
 ## Resources
 Hands-on resources to get started with ML development on Amazon SageMaker AI:

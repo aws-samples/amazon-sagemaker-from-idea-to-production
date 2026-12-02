@@ -18,7 +18,7 @@ itself runs.
 
 Why ``TreeExplainer``: the model under analysis is a plain XGBoost booster, so
 tree SHAP applies and is **exact** - no sampling, and fast enough to explain the
-whole test set (~4k rows x ~60 one-hot features in well under a second). Kernel
+whole test set (20k rows x 37 features in a few seconds). Kernel
 SHAP is only needed when the thing being explained is an opaque pipeline.
 
 Extra dependencies over the BYOC image (which already ships xgboost, pandas,
@@ -174,8 +174,9 @@ def explain(
         output_s3_prefix: S3 prefix the report files are copied to.
         facet_columns: feature columns defining the facet for the bias metrics.
             A row is in the facet when any of them is non-zero, so a set of
-            one-hot columns such as the ``age_60-69`` / ``age_70-plus`` bins can
-            express "customer aged 60+". Bias metrics are skipped when omitted.
+            one-hot columns such as ``specialty_primary_care`` /
+            ``specialty_internal_medicine`` can express "HCP in a generalist
+            specialty". Bias metrics are skipped when omitted.
         max_display: features shown per plot.
         pipeline_run_id: parent MLflow run to nest under, when called as a step.
 
