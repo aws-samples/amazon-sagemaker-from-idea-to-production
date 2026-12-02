@@ -35,4 +35,4 @@ A description of some of the artifacts is provided below:
   - validates the endpoint and data-capture configuration, invokes it with `test/payload.csv`, and requires HTTP 200, a `text/csv` response, and exactly one finite probability in `[0, 1]`.
 
 `test/payload.csv`
-  - one held-out, headerless 64-feature record used by the staging gate. Replace it and the buildspec's expected feature count when adapting this seed to a different model contract.
+  - one held-out, headerless 37-feature record used by the staging gate. Replace it and the buildspec's expected feature count when adapting this seed to a different model contract.

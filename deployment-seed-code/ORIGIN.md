@@ -10,7 +10,7 @@ The archive contains only deployment code. It has no model-build or training pip
 Changes compared to the original archive:
 
 - `test/test.py` sends a real CSV inference request to the staging endpoint instead of only checking the endpoint status.
-- `test/payload.csv` contains one held-out, 64-feature record of the workshop's bank marketing dataset.
+- `test/payload.csv` contains one held-out, 37-feature record (test weeks 17-20) of the workshop's synthetic HCP prescribing dataset.
 - Both buildspec files use the Python 3.12 CodeBuild runtime.
 
 ## How it is used

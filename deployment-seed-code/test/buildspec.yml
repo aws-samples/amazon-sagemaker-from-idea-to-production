@@ -15,7 +15,7 @@ phases:
         --import-build-config "$CODEBUILD_SRC_DIR_BuildArtifact/staging-config-export.json"
         --export-test-results "$EXPORT_TEST_RESULTS"
         --payload-file test/payload.csv
-        --expected-feature-count 64
+        --expected-feature-count 37
       - cat "$EXPORT_TEST_RESULTS"
 
 artifacts:
