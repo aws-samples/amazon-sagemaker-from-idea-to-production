@@ -203,8 +203,8 @@ def inference_handlers():
 def deployment_and_monitoring():
     d = Diagram(1800, 1020, "Deployment and monitoring workflow of step 4",
                 "The ML pipeline of step 3 registers the model package and writes the baseline to S3. The notebook "
-                "approves the model package and deploys it to a real-time endpoint with data capture, sends test "
-                "traffic with simulated drift, and stores the ground truth labels in S3. A monitoring pipeline, "
+                "approves the model package and deploys it to a real-time endpoint with data capture, sends the "
+                "weeks after a competitor launch as production traffic, and stores the ground truth labels in S3. A monitoring pipeline, "
                 "started from the notebook or by an optional EventBridge Scheduler schedule, runs a processing job "
                 "with Evidently on the baseline, the captured data, and the ground truth. It logs reports and "
                 "metrics in the MLflow app and publishes an SNS email alert when a check fails.")
@@ -220,7 +220,7 @@ def deployment_and_monitoring():
     d.node(360, 160, 320, 160, "SageMaker Model Registry", ["approve the model package"], "Res_Amazon-SageMaker_Model_48", SAGEMAKER, step=1)
     d.node(360, 340, 320, 160, "Amazon S3", ["baseline and test data"], "Arch_Amazon-Simple-Storage-Service_64", STORAGE)
     d.node(780, 160, 320, 160, "Real-time endpoint", ["data capture of all requests"], "Arch_Amazon-SageMaker_64", SAGEMAKER, step=2)
-    d.node(780, 340, 320, 160, "Notebook", ["test traffic with simulated drift"], "Res_Amazon-SageMaker_Notebook_48", SAGEMAKER)
+    d.node(780, 340, 320, 160, "Notebook", ["traffic after a competitor launch"], "Res_Amazon-SageMaker_Notebook_48", SAGEMAKER)
     d.node(1200, 160, 320, 160, "Amazon S3", ["captured data, JSON Lines"], "Arch_Amazon-Simple-Storage-Service_64", STORAGE)
     d.node(1200, 340, 320, 160, "Amazon S3", ["ground truth labels"], "Arch_Amazon-Simple-Storage-Service_64", STORAGE)
     d.arrow("M 294 240 L 356 240")

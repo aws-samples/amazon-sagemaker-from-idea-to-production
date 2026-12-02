@@ -6,6 +6,8 @@ This repository contains a sequence of Jupyter notebooks demonstrating how to mo
 
 The notebooks use SageMaker AI [processing](https://docs.aws.amazon.com/sagemaker/latest/dg/processing-job.html) and [training](https://docs.aws.amazon.com/sagemaker/latest/dg/train-model.html) jobs with the [`@remote` decorator](https://docs.aws.amazon.com/sagemaker/latest/dg/train-remote-decorator.html) and `ModelTrainer`, and SageMaker AI MLOps features such as [SageMaker Pipelines](https://aws.amazon.com/sagemaker/pipelines/), [SageMaker Model Registry](https://docs.aws.amazon.com/sagemaker/latest/dg/model-registry.html), [SageMaker managed MLflow](https://docs.aws.amazon.com/sagemaker/latest/dg/mlflow.html), and [SageMaker projects](https://docs.aws.amazon.com/sagemaker/latest/dg/sagemaker-projects.html). Optional notebooks show A/B testing with production variants and a SageMaker project with GitHub repositories.
 
+The ML use case is a synthetic pharma commercial analytics problem: predict, every week, which healthcare practitioners prescribe a brand in the next 4 weeks. See [Dataset](#dataset).
+
 You start with a notebook with basic ML code for data preprocessing, feature engineering, and model training, all in the notebook. Each next notebook builds on the previous one and adds one or more SageMaker AI MLOps features.
 
 Each notebook also provides links to useful hands-on resources and proposes real-world ideas for additional development.

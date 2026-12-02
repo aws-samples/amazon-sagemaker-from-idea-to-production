@@ -18,7 +18,7 @@ itself runs.
 
 Why ``TreeExplainer``: the model under analysis is a plain XGBoost booster, so
 tree SHAP applies and is **exact** - no sampling, and fast enough to explain the
-whole test set (20k rows x 37 features in a few seconds). Kernel
+whole test set (20k rows x 37 features in well under a second). Kernel
 SHAP is only needed when the thing being explained is an opaque pipeline.
 
 Extra dependencies over the BYOC image (which already ships xgboost, pandas,
